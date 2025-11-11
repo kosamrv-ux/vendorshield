@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<clickhouse>
+    <!-- Local dev overrides for ClickHouse -->
+
+    <!-- Allow more memory for dev workloads -->
+    <max_server_memory_usage_to_ram_ratio>0.7</max_server_memory_usage_to_ram_ratio>
+
+    <!-- Faster merge for dev (default is too conservative) -->
+    <merge_tree>
+        <max_bytes_to_merge_at_max_space_in_pool>10737418240</max_bytes_to_merge_at_max_space_in_pool>
+    </merge_tree>
+
+    <!-- Enable query logging for dev debugging -->
+    <query_log>
+        <database>system</database>
+        <table>query_log</table>
+        <flush_interval_milliseconds>1000</flush_interval_milliseconds>
+    </query_log>
+
+    <!-- Reduce idle connection timeout for dev -->
+    <tcp_keep_alive_timeout>10</tcp_keep_alive_timeout>
+
+    <!-- Allow localhost connections without password for healthchecks -->
+    <listen_host>0.0.0.0</listen_host>
+</clickhouse>
