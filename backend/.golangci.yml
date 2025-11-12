@@ -1,0 +1,79 @@
+run:
+  timeout: 5m
+  modules-download-mode: readonly
+
+linters:
+  enable:
+    - errcheck
+    - gosimple
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - bodyclose
+    - dogsled
+    - dupl
+    - exhaustive
+    - gochecknoinits
+    - gocognit
+    - gocritic
+    - gocyclo
+    - godot
+    - gofmt
+    - goimports
+    - mnd
+    - goprintffuncname
+    - gosec
+    - misspell
+    - nakedret
+    - nestif
+    - nilerr
+    - nlreturn
+    - noctx
+    - nolintlint
+    - prealloc
+    - rowserrcheck
+    - sqlclosecheck
+    - stylecheck
+    - tparallel
+    - unconvert
+    - unparam
+    - whitespace
+    - wrapcheck
+
+linters-settings:
+  gocyclo:
+    min-complexity: 15
+  gocognit:
+    min-complexity: 20
+  dupl:
+    threshold: 120
+  gosec:
+    excludes:
+      - G601  # implicit memory aliasing (fixed in Go 1.22)
+  gocritic:
+    enabled-tags:
+      - diagnostic
+      - experimental
+      - opinionated
+      - performance
+      - style
+  goimports:
+    local-prefixes: github.com/kosamrv-ux/vendorshield
+  wrapcheck:
+    ignorePackageGlobs:
+      - github.com/kosamrv-ux/vendorshield/*
+
+issues:
+  exclude-rules:
+    # Allow test files to use t.Fatal, etc.
+    - path: _test\.go
+      linters:
+        - errcheck
+        - wrapcheck
+        - gochecknoinits
+    # Allow main.go to use init
+    - path: cmd/
+      linters:
+        - gochecknoinits
+        - wrapcheck
