@@ -4,6 +4,7 @@ import { getStoredToken } from '@/api/client'
 import { LoginPage } from '@/pages/LoginPage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { VendorDetailPage } from '@/pages/VendorDetailPage'
+import { AlertsPage } from '@/pages/AlertsPage'
 import { Layout } from '@/components/Layout'
 
 /**
@@ -36,6 +37,7 @@ export default function App() {
           <Route index element={<Navigate to="/vendors" replace />} />
           <Route path="vendors" element={<DashboardPage />} />
           <Route path="vendors/:id" element={<VendorDetailPage />} />
+          <Route path="alerts" element={<AlertsPage />} />
         </Route>
 
         {/* Catch-all: redirect unknown routes to dashboard */}
