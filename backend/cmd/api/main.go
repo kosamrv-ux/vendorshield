@@ -128,18 +128,26 @@ func run() error {
 	// ── Repositories ───────────────────────────────────────────────────────────
 	vendorRepo := repository.NewVendorRepository(db)
 	scoreRepo := repository.NewScoreRepository(chConn)
+	alertRepo := repository.NewAlertRepository(db)
+	userRepo := repository.NewUserRepository(db)
 
 	// ── Services ───────────────────────────────────────────────────────────────
 	vendorSvc := service.NewVendorService(vendorRepo, scoreRepo, redisClient, log)
 	scoreSvc := service.NewScoreService(scoreRepo, redisClient, log)
+	alertSvc := service.NewAlertService(alertRepo, redisClient, log)
+	ingestSvc := service.NewIngestService(scoreRepo, scoreSvc, alertSvc, log)
+
+	_ = userRepo // used by authHandler below
 
 	// ── Handlers ───────────────────────────────────────────────────────────────
 	authHandler := handler.NewAuthHandler(db, cfg.Auth.APISecret, cfg.Auth.TokenTTL, log)
 	vendorHandler := handler.NewVendorHandler(vendorSvc, scoreSvc, log)
 	healthHandler := handler.NewHealthHandler(db, redisClient, version, log)
+	alertHandler := handler.NewAlertHandler(alertSvc, log)
+	ingestHandler := handler.NewIngestHandler(ingestSvc, cfg.Auth.IngestSecret, log)
 
 	// ── Router ─────────────────────────────────────────────────────────────────
-	r := buildRouter(cfg, log, authHandler, vendorHandler, healthHandler)
+	r := buildRouter(cfg, log, authHandler, vendorHandler, healthHandler, alertHandler, ingestHandler)
 
 	// ── HTTP Server ─────────────────────────────────────────────────────────────
 	srv := &http.Server{
@@ -198,6 +206,8 @@ func buildRouter(
 	authH *handler.AuthHandler,
 	vendorH *handler.VendorHandler,
 	healthH *handler.HealthHandler,
+	alertH *handler.AlertHandler,
+	ingestH *handler.IngestHandler,
 ) http.Handler {
 	r := chi.NewRouter()
 
@@ -256,7 +266,21 @@ func buildRouter(
 					})
 				})
 			})
+
+			// Alerts
+			r.Route("/alerts", func(r chi.Router) {
+				r.Get("/", alertH.ListAlerts)
+				r.Get("/policies", alertH.ListPolicies)
+
+				r.Group(func(r chi.Router) {
+					r.Use(middleware.RequireRole("analyst"))
+					r.Post("/{id}/acknowledge", alertH.AcknowledgeAlert)
+				})
+			})
 		})
+
+		// Ingest — authenticated via HMAC-SHA256 signature (no JWT)
+		r.Post("/ingest", ingestH.Ingest)
 	})
 
 	return r
