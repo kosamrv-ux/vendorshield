@@ -60,3 +60,9 @@ variable "redis_node_type" {
   type        = string
   default     = "cache.t4g.medium"
 }
+
+variable "api_domain" {
+  description = "API domain name (used by Lambda crawlers to construct INGEST_URL)"
+  type        = string
+  default     = "api.vendorshield.example.com"
+}
