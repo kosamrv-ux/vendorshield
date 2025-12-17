@@ -1,6 +1,7 @@
 run:
   timeout: 5m
   modules-download-mode: readonly
+  go: "1.22"
 
 linters:
   enable:
@@ -18,7 +19,6 @@ linters:
     - gocognit
     - gocritic
     - gocyclo
-    - godot
     - gofmt
     - goimports
     - mnd
@@ -28,7 +28,6 @@ linters:
     - nakedret
     - nestif
     - nilerr
-    - nlreturn
     - noctx
     - nolintlint
     - prealloc
@@ -40,6 +39,8 @@ linters:
     - unparam
     - whitespace
     - wrapcheck
+    - testifylint
+    - godox
 
 linters-settings:
   gocyclo:
@@ -47,10 +48,11 @@ linters-settings:
   gocognit:
     min-complexity: 20
   dupl:
-    threshold: 120
+    threshold: 150
   gosec:
     excludes:
       - G601  # implicit memory aliasing (fixed in Go 1.22)
+      - G304  # file path from variable — acceptable for config loading
   gocritic:
     enabled-tags:
       - diagnostic
@@ -58,22 +60,40 @@ linters-settings:
       - opinionated
       - performance
       - style
+    disabled-checks:
+      - appendAssign
+      - hugeParam       # tolerate domain structs passed by value
   goimports:
     local-prefixes: github.com/kosamrv-ux/vendorshield
   wrapcheck:
     ignorePackageGlobs:
       - github.com/kosamrv-ux/vendorshield/*
+  godox:
+    keywords:
+      - TODO
+      - FIXME
+      - HACK
 
 issues:
+  max-issues-per-linter: 50
+  max-same-issues: 5
   exclude-rules:
-    # Allow test files to use t.Fatal, etc.
+    # Allow test files to use t.Fatal, skip wrapcheck, etc.
     - path: _test\.go
       linters:
         - errcheck
         - wrapcheck
         - gochecknoinits
-    # Allow main.go to use init
+        - dupl
+        - mnd
+        - funlen
+        - gocognit
+    # Allow main.go and cmd to use init and skip wrapcheck
     - path: cmd/
       linters:
         - gochecknoinits
+        - wrapcheck
+    # Migration SQL string building doesn't need wrapping
+    - path: migrations/
+      linters:
         - wrapcheck
