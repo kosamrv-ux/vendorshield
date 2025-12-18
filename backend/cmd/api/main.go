@@ -135,7 +135,7 @@ func run() error {
 	vendorSvc := service.NewVendorService(vendorRepo, scoreRepo, redisClient, log)
 	scoreSvc := service.NewScoreService(scoreRepo, redisClient, log)
 	alertSvc := service.NewAlertService(alertRepo, redisClient, log)
-	ingestSvc := service.NewIngestService(scoreRepo, scoreSvc, alertSvc, log)
+	ingestSvc := service.NewIngestService(scoreRepo, scoreSvc, alertSvc, vendorRepo, log)
 
 	_ = userRepo // used by authHandler below
 
