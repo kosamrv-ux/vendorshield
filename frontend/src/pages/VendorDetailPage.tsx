@@ -14,6 +14,7 @@ import { format, parseISO, subDays } from 'date-fns'
 import { ArrowLeft, ExternalLink, AlertCircle } from 'lucide-react'
 import { getVendor, getVendorScore, getVendorScoreHistory } from '@/api/client'
 import { RiskScoreBadge, scoreToSeverityLabel } from '@/components/RiskScoreBadge'
+import { ScoreBreakdownChart } from '@/components/ScoreBreakdownChart'
 import styles from './VendorDetailPage.module.css'
 
 /**
@@ -125,12 +126,17 @@ function VendorDetail({ id }: { id: string }) {
 
       {/* ── Sub-scores ─────────────────────────────────────────────── */}
       {score && (
-        <div className={styles.subScores}>
-          <SubScoreCard label="CVE" value={score.cve_score} detail={`${score.critical_cve_count} critical`} />
-          <SubScoreCard label="SSL" value={score.ssl_score} detail={`${score.open_ssl_issues} issues`} />
-          <SubScoreCard label="DNS" value={score.dns_score} detail={`${score.dns_changes_24h} changes`} />
-          <SubScoreCard label="Breach" value={score.breach_score} detail="recent disclosures" />
-        </div>
+        <>
+          <div className={styles.subScores}>
+            <SubScoreCard label="CVE" value={score.cve_score} detail={`${score.critical_cve_count} critical`} />
+            <SubScoreCard label="SSL" value={score.ssl_score} detail={`${score.open_ssl_issues} issues`} />
+            <SubScoreCard label="DNS" value={score.dns_score} detail={`${score.dns_changes_24h} changes`} />
+            <SubScoreCard label="Breach" value={score.breach_score} detail="recent disclosures" />
+          </div>
+          <div className={styles.radarWrapper}>
+            <ScoreBreakdownChart score={score} />
+          </div>
+        </>
       )}
 
       {/* ── Score History Chart ────────────────────────────────────── */}
