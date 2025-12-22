@@ -156,13 +156,11 @@ GET    /api/v1/vendors/:id/history  Score history (time-range params)
 GET    /api/v1/vendors/:id/scans    Paginated scan results
 
 GET    /api/v1/cves                 Query CVE records (vendor, severity, date)
-GET    /api/v1/alerts               List active alerts
-PUT    /api/v1/alerts/:id/ack       Acknowledge an alert
+GET    /api/v1/alerts               List active alerts (filter by vendor, status)
+GET    /api/v1/alerts/policies      List alert policies
+POST   /api/v1/alerts/:id/acknowledge  Acknowledge an alert
 
-GET    /api/v1/policies             List alert policies
-POST   /api/v1/policies             Create alert policy
-PUT    /api/v1/policies/:id         Update policy
-DELETE /api/v1/policies/:id         Delete policy
+POST   /api/v1/ingest               Ingest scan result (HMAC-signed, crawler-only)
 
 GET    /api/v1/health               Health check (liveness)
 GET    /api/v1/ready                Readiness check (all deps)
@@ -196,9 +194,12 @@ vendorshield/
 │   ├── dns/                 DNS change monitor
 │   ├── ssl/                 SSL certificate checker
 │   └── breach/              Breach disclosure feed
+├── infra/
+│   └── terraform/           AWS infrastructure (VPC, RDS, ECS, Lambda)
 ├── docs/
 │   ├── adrs/                Architecture Decision Records
-│   └── rfcs/                Design RFCs
+│   ├── rfcs/                Design RFCs
+│   └── DEPLOYMENT.md        Production deployment guide
 ├── scripts/                 Dev setup and seed scripts
 ├── .github/workflows/       CI pipeline
 ├── docker-compose.yml
@@ -218,7 +219,7 @@ vendorshield/
 ### Code Style
 
 - **Go**: `gofmt` + `golangci-lint` with the config in `.golangci.yml`
-- **TypeScript**: ESLint + Prettier (config in `frontend/.eslintrc.cjs`)
+- **TypeScript**: ESLint with flat config (config in `frontend/eslint.config.js`)
 - **Python**: `ruff` + `black` (config in `crawlers/pyproject.toml`)
 - **SQL migrations**: lowercase keywords, snake_case identifiers, explicit column types
 
