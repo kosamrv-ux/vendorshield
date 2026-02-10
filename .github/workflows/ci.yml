@@ -117,13 +117,28 @@ jobs:
         run: |
           cd backend
           go test -race -coverprofile=coverage.out -covermode=atomic ./...
+          go tool cover -func=coverage.out | tail -1
 
-      - name: Upload coverage
+      - name: Convert coverage to lcov
+        run: |
+          go install github.com/jandelgado/gcov2lcov@latest
+          gcov2lcov -infile=backend/coverage.out -outfile=backend/coverage.lcov
+
+      - name: Enforce minimum coverage threshold
+        run: |
+          TOTAL=$(go tool cover -func=backend/coverage.out | grep total | awk '{print $3}' | tr -d '%')
+          echo "Total coverage: ${TOTAL}%"
+          awk -v cov="${TOTAL}" 'BEGIN { if (cov+0 < 60) { print "Coverage " cov "% is below 60% threshold"; exit 1 } }'
+
+      - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
         with:
-          file: backend/coverage.out
-          flags: backend
-        continue-on-error: true
+          files: backend/coverage.lcov
+          flags: backend,go
+          name: vendorshield-backend
+          fail_ci_if_error: false
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   # ── Frontend: Lint ───────────────────────────────────────────
   lint-frontend:
