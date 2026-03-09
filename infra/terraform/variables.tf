@@ -66,3 +66,38 @@ variable "api_domain" {
   type        = string
   default     = "api.vendorshield.example.com"
 }
+
+variable "api_task_cpu" {
+  description = "ECS task CPU units (256, 512, 1024, 2048, 4096)"
+  type        = number
+  default     = 512
+}
+
+variable "api_task_memory" {
+  description = "ECS task memory in MiB"
+  type        = number
+  default     = 1024
+}
+
+variable "api_desired_count" {
+  description = "Initial number of ECS tasks"
+  type        = number
+  default     = 2
+}
+
+variable "api_max_count" {
+  description = "Maximum number of ECS tasks for auto-scaling"
+  type        = number
+  default     = 10
+}
+
+variable "api_image_tag" {
+  description = "Docker image tag to deploy"
+  type        = string
+  default     = "latest"
+}
+
+variable "acm_certificate_arn" {
+  description = "ACM certificate ARN for the ALB HTTPS listener"
+  type        = string
+}

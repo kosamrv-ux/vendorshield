@@ -44,3 +44,28 @@ output "crawler_state_bucket" {
   description = "S3 bucket name for crawler state"
   value       = aws_s3_bucket.crawler_state.bucket
 }
+
+output "alb_dns_name" {
+  description = "ALB DNS name — point your CNAME here"
+  value       = aws_lb.api.dns_name
+}
+
+output "alb_zone_id" {
+  description = "ALB hosted zone ID for Route53 alias records"
+  value       = aws_lb.api.zone_id
+}
+
+output "ecs_service_name" {
+  description = "ECS service name for deploy commands"
+  value       = aws_ecs_service.api.name
+}
+
+output "ecs_task_definition_arn" {
+  description = "Current ECS task definition ARN"
+  value       = aws_ecs_task_definition.api.arn
+}
+
+output "crawler_lambda_role_arn" {
+  description = "IAM role ARN assigned to crawler Lambda functions"
+  value       = aws_iam_role.crawler_lambda.arn
+}
