@@ -1,0 +1,89 @@
+{
+  "family": "vendorshield-api",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/vendorshield-ecs-execution-role",
+  "taskRoleArn": "arn:aws:iam::ACCOUNT_ID:role/vendorshield-ecs-task-role",
+  "containerDefinitions": [
+    {
+      "name": "api",
+      "image": "ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/vendorshield-api:latest",
+      "essential": true,
+      "portMappings": [
+        {
+          "containerPort": 8080,
+          "protocol": "tcp"
+        }
+      ],
+      "environment": [
+        { "name": "PORT",         "value": "8080" },
+        { "name": "ENVIRONMENT",  "value": "staging" },
+        { "name": "LOG_LEVEL",    "value": "info" },
+        { "name": "LOG_FORMAT",   "value": "json" },
+        { "name": "CORS_ORIGINS", "value": "https://app-staging.vendorshield.example.com" },
+        { "name": "RATE_LIMIT_REQUESTS_PER_MINUTE", "value": "120" },
+        { "name": "RATE_LIMIT_BURST",               "value": "20" }
+      ],
+      "secrets": [
+        {
+          "name": "DATABASE_URL",
+          "valueFrom": "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/vendorshield/staging/database_url"
+        },
+        {
+          "name": "CLICKHOUSE_DSN",
+          "valueFrom": "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/vendorshield/staging/clickhouse_dsn"
+        },
+        {
+          "name": "REDIS_URL",
+          "valueFrom": "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/vendorshield/staging/redis_url"
+        },
+        {
+          "name": "JWT_SECRET",
+          "valueFrom": "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/vendorshield/staging/jwt_secret"
+        },
+        {
+          "name": "INGEST_HMAC_SECRET",
+          "valueFrom": "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/vendorshield/staging/ingest_hmac_secret"
+        },
+        {
+          "name": "SENTRY_DSN",
+          "valueFrom": "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/vendorshield/staging/sentry_dsn"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/vendorshield-api",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "api",
+          "awslogs-create-group": "false"
+        }
+      },
+      "healthCheck": {
+        "command": ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"],
+        "interval": 15,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 30
+      },
+      "readonlyRootFilesystem": true,
+      "linuxParameters": {
+        "initProcessEnabled": true
+      },
+      "ulimits": [
+        {
+          "name": "nofile",
+          "softLimit": 65536,
+          "hardLimit": 65536
+        }
+      ]
+    }
+  ],
+  "tags": [
+    { "key": "Project",     "value": "vendorshield" },
+    { "key": "Environment", "value": "staging" },
+    { "key": "ManagedBy",   "value": "terraform" }
+  ]
+}

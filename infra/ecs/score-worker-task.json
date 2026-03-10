@@ -1,0 +1,57 @@
+{
+  "family": "vendorshield-score-worker",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "256",
+  "memory": "512",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/vendorshield-ecs-execution-role",
+  "taskRoleArn": "arn:aws:iam::ACCOUNT_ID:role/vendorshield-ecs-task-role",
+  "containerDefinitions": [
+    {
+      "name": "score-worker",
+      "image": "ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/vendorshield-api:latest",
+      "essential": true,
+      "command": ["worker", "--queue", "score_recompute", "--concurrency", "5"],
+      "environment": [
+        { "name": "ENVIRONMENT",        "value": "staging" },
+        { "name": "LOG_LEVEL",          "value": "info" },
+        { "name": "LOG_FORMAT",         "value": "json" },
+        { "name": "WORKER_CONCURRENCY", "value": "5" },
+        { "name": "WORKER_MAX_RETRIES", "value": "3" },
+        { "name": "WORKER_BASE_DELAY",  "value": "2s" }
+      ],
+      "secrets": [
+        {
+          "name": "DATABASE_URL",
+          "valueFrom": "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/vendorshield/staging/database_url"
+        },
+        {
+          "name": "CLICKHOUSE_DSN",
+          "valueFrom": "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/vendorshield/staging/clickhouse_dsn"
+        },
+        {
+          "name": "REDIS_URL",
+          "valueFrom": "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/vendorshield/staging/redis_url"
+        },
+        {
+          "name": "SENTRY_DSN",
+          "valueFrom": "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/vendorshield/staging/sentry_dsn"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/vendorshield-score-worker",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "worker"
+        }
+      },
+      "readonlyRootFilesystem": true
+    }
+  ],
+  "tags": [
+    { "key": "Project",     "value": "vendorshield" },
+    { "key": "Environment", "value": "staging" },
+    { "key": "Component",   "value": "score-worker" }
+  ]
+}
