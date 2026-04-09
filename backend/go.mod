@@ -3,19 +3,19 @@ module github.com/kosamrv-ux/vendorshield
 go 1.22
 
 require (
-	github.com/ClickHouse/clickhouse-go/v2 v2.26.0
-	github.com/go-chi/chi/v5 v5.1.0
+	github.com/ClickHouse/clickhouse-go/v2 v2.29.0
+	github.com/go-chi/chi/v5 v5.2.1
 	github.com/go-chi/cors v1.2.1
 	github.com/go-chi/httprate v0.14.1
-	github.com/golang-jwt/jwt/v5 v5.2.1
+	github.com/golang-jwt/jwt/v5 v5.2.2
 	github.com/golang-migrate/migrate/v4 v4.17.1
-	github.com/google/uuid v1.6.0
+	github.com/google/uuid v1.6.1
 	github.com/jmoiron/sqlx v1.4.0
 	github.com/lib/pq v1.10.9
-	github.com/redis/go-redis/v9 v9.7.0
+	github.com/redis/go-redis/v9 v9.7.3
 	github.com/spf13/viper v1.19.0
-	go.uber.org/zap v1.27.0
-	golang.org/x/crypto v0.31.0
+	go.uber.org/zap v1.28.0
+	golang.org/x/crypto v0.37.0
 )
 
 require (
@@ -52,7 +52,7 @@ require (
 	go.uber.org/atomic v1.11.0 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	golang.org/x/exp v0.0.0-20250106093303-965c8bf0d07a // indirect
-	golang.org/x/sys v0.29.0 // indirect
+	golang.org/x/sys v0.32.0 // indirect
 	golang.org/x/text v0.21.0 // indirect
 	gopkg.in/ini.v1 v1.67.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
