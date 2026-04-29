@@ -1,0 +1,699 @@
+openapi: "3.0.3"
+info:
+  title: VendorShield API
+  description: |
+    VendorShield continuously monitors third-party vendors for CVEs, DNS changes,
+    SSL certificate expiry, and breach disclosures. It computes composite security
+    risk scores and delivers alerts via webhooks, Slack, and PagerDuty.
+
+    ## Authentication
+    All endpoints (except `/health` and `/api/v1/auth/*`) require a Bearer JWT.
+    Obtain a token via `POST /api/v1/auth/login`.
+
+    Machine-to-machine integrations should use API Keys:
+    pass the key in the `Authorization: Bearer vs_<key>` header.
+
+    ## Versioning
+    - `/api/v1/` — stable, maintained indefinitely
+    - `/api/v2/` — current, recommended for new integrations
+    See `docs/api/MIGRATION_v1_to_v2.md` for upgrade notes.
+  version: "2.0.0"
+  contact:
+    email: api@vendorshield.io
+  license:
+    name: Proprietary
+
+servers:
+  - url: https://api.vendorshield.io
+    description: Production
+  - url: https://staging-api.vendorshield.io
+    description: Staging
+
+tags:
+  - name: auth
+    description: Authentication — login, refresh, logout
+  - name: vendors
+    description: Vendor CRUD and risk score retrieval
+  - name: alerts
+    description: Alert policy management and event history
+  - name: cves
+    description: CVE scan results per vendor
+  - name: ssl
+    description: SSL certificate monitoring
+  - name: dns
+    description: DNS change monitoring
+  - name: breaches
+    description: Breach disclosure events
+  - name: webhooks
+    description: Webhook subscription management
+  - name: api-keys
+    description: API key lifecycle (create, rotate, revoke)
+  - name: audit
+    description: Audit log viewer (enterprise)
+  - name: org
+    description: Organization settings
+  - name: ingest
+    description: Ingest scan results from crawlers
+
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      operationId: getHealth
+      tags: [auth]
+      responses:
+        "200":
+          description: API is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /api/v1/auth/login:
+    post:
+      summary: Obtain access and refresh tokens
+      operationId: login
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Tokens issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v2/vendors:
+    get:
+      summary: List vendors with flattened risk scores
+      operationId: listVendorsV2
+      tags: [vendors]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          description: Full-text search across name, domain, tags
+          schema:
+            type: string
+        - name: tier
+          in: query
+          schema:
+            type: integer
+            enum: [1, 2, 3]
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 25
+            maximum: 100
+        - name: cursor
+          in: query
+          description: Opaque cursor for pagination (from meta.next_cursor)
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Paginated vendor list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorListResponseV2"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+    post:
+      summary: Create a vendor
+      operationId: createVendor
+      tags: [vendors]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateVendorRequest"
+      responses:
+        "201":
+          description: Vendor created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vendor"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v2/vendors/{id}:
+    get:
+      summary: Get vendor by ID with risk score
+      operationId: getVendorV2
+      tags: [vendors]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/VendorID"
+      responses:
+        "200":
+          description: Vendor with risk data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/VendorV2"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/alerts:
+    get:
+      summary: List alert events
+      operationId: listAlerts
+      tags: [alerts]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: vendor_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: severity
+          in: query
+          schema:
+            type: string
+            enum: [critical, high, medium, low]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        "200":
+          description: Alert event list
+
+  /api/v1/webhooks:
+    get:
+      summary: List webhook subscriptions
+      operationId: listWebhooks
+      tags: [webhooks]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Webhook subscription list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookListResponse"
+
+    post:
+      summary: Register a webhook endpoint
+      operationId: createWebhook
+      tags: [webhooks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWebhookRequest"
+      responses:
+        "201":
+          description: Webhook created; signing_secret shown once
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateWebhookResponse"
+
+  /api/v1/webhooks/{id}:
+    delete:
+      summary: Delete a webhook subscription
+      operationId: deleteWebhook
+      tags: [webhooks]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Webhook deleted
+
+  /api/v1/api-keys:
+    get:
+      summary: List API keys for the organization
+      operationId: listAPIKeys
+      tags: [api-keys]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: API key list (no key material returned)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APIKeyListResponse"
+
+    post:
+      summary: Create an API key
+      operationId: createAPIKey
+      tags: [api-keys]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAPIKeyRequest"
+      responses:
+        "201":
+          description: API key created; key shown once
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateAPIKeyResponse"
+
+  /api/v1/api-keys/{id}:
+    delete:
+      summary: Revoke an API key
+      operationId: revokeAPIKey
+      tags: [api-keys]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Key revoked
+
+  /api/v1/api-keys/{id}/rotate:
+    post:
+      summary: Rotate an API key (revoke + create replacement)
+      operationId: rotateAPIKey
+      tags: [api-keys]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: New key created; old key revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateAPIKeyResponse"
+
+  /api/v1/audit:
+    get:
+      summary: Query audit log (enterprise)
+      operationId: queryAuditLog
+      tags: [audit]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: actor_email
+          in: query
+          schema:
+            type: string
+        - name: resource_type
+          in: query
+          schema:
+            type: string
+        - name: outcome
+          in: query
+          schema:
+            type: string
+            enum: [success, failure]
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        "200":
+          description: Paginated audit log entries
+
+  /api/v1/audit/export:
+    get:
+      summary: Export audit log as CSV
+      operationId: exportAuditLog
+      tags: [audit]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: CSV file download
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    VendorID:
+      name: id
+      in: path
+      required: true
+      description: Vendor UUID
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid authentication token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    BadRequest:
+      description: Invalid request parameters
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+
+  schemas:
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        version:
+          type: string
+        checks:
+          type: object
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    TokenResponse:
+      type: object
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+
+    Vendor:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        primary_domain:
+          type: string
+        website_url:
+          type: string
+          format: uri
+        tier:
+          type: integer
+          enum: [1, 2, 3]
+        tags:
+          type: array
+          items:
+            type: string
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    VendorV2:
+      allOf:
+        - $ref: "#/components/schemas/Vendor"
+        - type: object
+          properties:
+            risk_score:
+              type: number
+              format: double
+              nullable: true
+            risk_tier:
+              type: string
+              enum: [critical, high, medium, low, unscored]
+            scored_at:
+              type: string
+              format: date-time
+              nullable: true
+
+    VendorListResponseV2:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/VendorV2"
+        meta:
+          type: object
+          properties:
+            total:
+              type: integer
+            per_page:
+              type: integer
+            next_cursor:
+              type: string
+              nullable: true
+
+    CreateVendorRequest:
+      type: object
+      required: [name, website_url, primary_domain, tier]
+      properties:
+        name:
+          type: string
+        website_url:
+          type: string
+          format: uri
+        primary_domain:
+          type: string
+        tier:
+          type: integer
+          enum: [1, 2, 3]
+        tags:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+
+    WebhookSubscription:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        url:
+          type: string
+          format: uri
+        events:
+          type: array
+          items:
+            type: string
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    WebhookListResponse:
+      type: object
+      properties:
+        webhooks:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookSubscription"
+        count:
+          type: integer
+
+    CreateWebhookRequest:
+      type: object
+      required: [name, url, events]
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+          format: uri
+        events:
+          type: array
+          items:
+            type: string
+            enum:
+              - risk_score_changed
+              - cve_detected
+              - ssl_expiring_soon
+              - ssl_expired
+              - dns_changed
+              - breach_detected
+              - vendor_activated
+              - vendor_deactivated
+
+    CreateWebhookResponse:
+      type: object
+      properties:
+        webhook:
+          $ref: "#/components/schemas/WebhookSubscription"
+        signing_secret:
+          type: string
+          description: HMAC-SHA256 signing secret. Shown once — store securely.
+        note:
+          type: string
+
+    APIKey:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        key_prefix:
+          type: string
+          description: First 8 chars of key, for identification
+        scopes:
+          type: array
+          items:
+            type: string
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    APIKeyListResponse:
+      type: object
+      properties:
+        api_keys:
+          type: array
+          items:
+            $ref: "#/components/schemas/APIKey"
+        count:
+          type: integer
+
+    CreateAPIKeyRequest:
+      type: object
+      required: [name, scopes]
+      properties:
+        name:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+            enum:
+              - vendors:read
+              - vendors:write
+              - alerts:read
+              - alerts:write
+              - ingest:write
+              - audit:read
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    CreateAPIKeyResponse:
+      type: object
+      properties:
+        api_key:
+          $ref: "#/components/schemas/APIKey"
+        key:
+          type: string
+          description: Full API key. Shown once — store in secret manager.
+        note:
+          type: string
