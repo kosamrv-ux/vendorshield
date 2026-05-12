@@ -19,8 +19,11 @@ interface RiskScoreBadgeProps {
 export function RiskScoreBadge({ score, size = 'sm' }: RiskScoreBadgeProps) {
   if (score == null) {
     return (
-      <span className={`${styles.badge} ${styles.unknown} ${size === 'lg' ? styles.large : ''}`}>
-        —
+      <span
+        className={`${styles.badge} ${styles.unknown} ${size === 'lg' ? styles.large : ''}`}
+        title="Not yet scored"
+      >
+        Unscored
       </span>
     )
   }
