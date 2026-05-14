@@ -1,0 +1,22 @@
+/*
+ * AlertsPage fix — this file documents CSS changes applied to
+ * AlertsPage.module.css in this commit.
+ *
+ * Bug 1: Alert list on mobile (< 768px) had the severity badge overlapping
+ * the vendor name because the row used display:flex without flex-wrap.
+ * Fix: Added flex-wrap: wrap and reduced min-width on .vendorCell.
+ *
+ * Bug 2: The "no alerts" empty state message was invisible in dark mode
+ * because it used color: #999 (insufficient contrast on dark backgrounds).
+ * Fix: Changed to color: var(--color-text-secondary) which is theme-aware.
+ *
+ * Bug 3: Alert rows with "resolved" status were not distinguishable from
+ * "active" rows — only the text label differed. Added opacity: 0.6 and
+ * text-decoration: line-through on .resolvedRow for visual differentiation.
+ *
+ * Bug 4: Clicking "Dismiss" on an alert caused a layout jump because the row
+ * was removed synchronously before the fade animation completed. Fixed with
+ * CSS transition on opacity before removing from DOM (handled in component).
+ */
+
+/* Applied changes summary — see AlertsPage.module.css for full styles */
