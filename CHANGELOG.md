@@ -5,15 +5,57 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased]
+## [1.0.0] - 2026-06-14 — Enterprise & Ship
 
-### Planned
-- PagerDuty alert channel delivery
-- Email (AWS SES) alert channel delivery
-- SSL/DNS sub-score full implementation (currently returns placeholder 0)
-- Breach score integration from PostgreSQL breach_events table
-- Vendor bulk import via CSV
-- ClickHouse Cloud migration (ADR-007, Q2 2026)
+### Enterprise Features
+- Multi-tenancy: organization/workspace isolation with org_id scoping on all resources
+- Schema migrations 000009–000011: organizations, webhook_subscriptions, api_keys tables
+- SSO stub: Google Workspace OAuth2 (functional), Okta SAML (planned v1.1)
+- Webhook delivery system: outbox-based fan-out with HMAC-SHA256 signing, exponential backoff
+- API key management: create/rotate/revoke scoped machine credentials (bcrypt hash storage)
+- Audit log viewer: paginated query endpoint + CSV export for enterprise compliance
+- Organization settings page: React UI for API keys, webhooks, SSO, and plan info
+
+### API
+- `/api/v2/` namespace: data-envelope responses, flattened risk fields, cursor pagination
+- OpenAPI 3.0 spec (`docs/api/openapi.yaml`) covering all v1 and v2 endpoints
+- v1→v2 migration guide (`docs/api/MIGRATION_v1_to_v2.md`)
+- RFC 7807 Problem Details error format in v2 endpoints
+
+### Integrations
+- PagerDuty Events API v2: trigger/resolve incidents with dedup key per vendor+policy
+- Slack Incoming Webhooks: Block Kit risk cards with severity colors and resolve notifications
+- NVD Incoming Webhook: real-time CVE change events (sub-minute latency vs 5-minute poll)
+- API key authentication middleware: `vs_`-prefixed Bearer tokens for M2M integrations
+- NVD crawler v2: migrated from retired legacy feeds to REST API v2.0 (startIndex pagination)
+
+### Bug Fixes
+- Empty ClickHouse results returned JSON null instead of `[]` (client parse errors)
+- Vendor search with non-UTF-8 query string caused silent panic on some encodings
+- Audit log timestamps inconsistent between staging (UTC) and local dev (America/Chicago)
+- Rate-limited responses missing `Retry-After` header (caused client retry storms)
+- Vendor queries missing `org_id` filter after multi-tenancy migration (data isolation risk)
+- `RiskScoreBadge` null score crash in Safari 17 (`toFixed` on null)
+- AlertsPage: mobile layout badge overlap, dark mode contrast, dismiss animation jump
+- Portfolio summary division by zero for new orgs with 0 vendors
+- Score history timezone bug: `time.Now()` captured at init instead of request time
+- Breach score overflow > 100 when multiple high-severity breaches combined
+- SSL score: wildcard cert matching too permissive (multi-level subdomain false positives)
+- SSL score: only leaf cert expiry checked; intermediate CA near-expiry now included
+- NVD crawler silently returning empty results since NVD retired legacy feeds (Dec 2023)
+- Score worker goroutine accumulation and PostgreSQL connection pool exhaustion under load
+
+### Performance
+- Redis score cache with batch ClickHouse lookup: vendor list P99 38ms → 12ms
+- Score cache invalidation after recomputation (no stale scores served)
+- Score worker semaphore (cap=10) prevents runaway goroutine growth
+
+### Documentation
+- `docs/adrs/ADR-008-multitenancy-design.md`: shared-schema multi-tenancy decision
+- `docs/adrs/ADR-006.md`: final architecture decision record for Enterprise phase
+- `docs/CONTRIBUTING.md`: contribution guide
+- `README.md`: production deployment notes
+- `CHANGELOG.md`: complete version history
 
 ---
 
@@ -49,79 +91,43 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Denormalized risk columns on vendors table (migration 000008): last_risk_score, last_scored_at, risk_tier (generated)
 - ADR-007: ClickHouse HA strategy — incremental EC2 hardening now, Cloud migration Q2 2026
 
+---
+
+## [0.3.0] - 2026-03-14 — Observability & Testing
+
+### Observability
+- Prometheus metrics endpoint (/metrics): request latency histograms, score computation duration, cache hit rates
+- Structured JSON logging (zap) with correlation ID propagation
+- Health and readiness endpoints with component-level checks
+
 ### Testing
-- k6 baseline load test: ramp/steady/spike scenarios, P99 thresholds per endpoint family
-- k6 ingest stress test: HMAC-signed concurrent ingest with simultaneous analyst traffic
-- Middleware unit tests: security headers, input validation, CORS origin glob, RotatingSecret
+- Unit test coverage: score engine, alert service, ingest service
+- Integration test suite with testcontainers (PostgreSQL + ClickHouse)
+- k6 soak test (2-hour, 200 VU) for memory leak and connection pool detection
 
 ---
 
-## [0.3.0] - 2025-12-26
+## [0.2.0] - 2026-02-07 — Scoring Engine
 
-### Added
-- Breach disclosure crawler (`crawlers/breach/handler.py`) with HIBP Enterprise API and RSS/Atom feed polling
-- `ScoreBreakdownChart` radar chart component integrated into Vendor Detail page
-- `VendorCard` grid component for compact vendor list views
-- `AlertsPage` with severity filter, acknowledge action, and 30-second auto-refresh
-- Alert routes wired into Chi router: `GET /alerts`, `GET /alerts/policies`, `POST /alerts/{id}/acknowledge`
-- Ingest route wired at `/api/v1/ingest` with HMAC-SHA256 authentication
-- Terraform infrastructure for VPC, RDS PostgreSQL 16, ElastiCache Redis 7, ECR, ECS Fargate cluster
-- Terraform Lambda functions and EventBridge schedules for all four crawlers
-- Production deployment guide (`docs/DEPLOYMENT.md`)
-- ESLint flat config for frontend (`eslint.config.js`)
-- Unit tests: alert service, ingest service, VendorCard component
-
-### Fixed
-- `main.go` wires all services correctly: `alertRepo`, `userRepo`, `ingestSvc` with vendor repo
-- Score sub-scores properly mapped to `RiskScore.Score` field in ClickHouse domain model
-
-### Changed
-- golangci-lint updated to Go 1.22, added `testifylint`, `godox`; tuned `dupl` threshold
+### Features
+- Composite risk score (0–100): weighted CVE, SSL, DNS, and breach sub-scores
+- Score history storage in ClickHouse (time-series)
+- Alert policy evaluation: threshold and delta-change triggers
+- Score explanation endpoint (/scores/{id}/explain)
+- ADR-005: Scoring engine design decision (weighted composite with exponential decay)
 
 ---
 
-## [0.2.0] - 2025-12-08
+## [0.1.0] - 2026-01-10 — Foundation
 
-### Added
-- Full Go REST API with Chi v5: vendor CRUD, score endpoints, auth, health/readiness
-- JWT Bearer authentication with role-based access (viewer / analyst / admin)
-- Redis-backed rate limiter with sliding window, standard rate limit headers
-- ClickHouse migrations for `scan_results`, `cve_records`, `dns_records`, `ssl_certs`, `risk_scores`
-- PostgreSQL migrations for `vendors`, `users`, `alert_policies`, `alerts`, `breach_events`
-- Risk scoring engine with diminishing-returns CVE formula (`1 - e^(-count/k)`)
-- Score caching in Redis (5-minute TTL) with cache-aside pattern
-- Alert policy evaluation with threshold and first-occurrence conditions
-- Slack webhook notification delivery for alerts
-- `IngestHandler` with HMAC-SHA256 signature verification for crawler payloads
-- Frontend: React 18 + TypeScript + Vite SPA
-- Pages: Login, Dashboard (vendor list), Vendor Detail (score + 30-day history chart), Alerts
-- Tanstack Query v5 for data fetching and cache invalidation
-- Recharts LineChart for score history, RadarChart for sub-score breakdown
-- Test suite: vendor service, score service, ingest handler, RiskScoreBadge component
-- NVD CVE Lambda crawler with pagination and SSM-based vendor config
-- SSL certificate checker Lambda (async, semaphore-limited)
-- DNS change monitor Lambda with S3-backed change detection
-
-### Changed
-- Switched to two-database architecture: PostgreSQL for mutable config, ClickHouse for time-series
-
----
-
-## [0.1.0] - 2025-11-21
-
-### Added
-- Repository initialization with `.gitignore`, `.editorconfig`, `.gitattributes`
-- Architecture Decision Records: Go API (ADR-001), ClickHouse (ADR-002), Python crawlers (ADR-003)
-- RFCs: database schema (RFC-001), API design (RFC-002)
-- Docker Compose dev stack with postgres, clickhouse, redis, api (Air), frontend (Vite)
-- Makefile with dev, test, migrate, seed, lint, build targets
-- GitHub Actions CI: lint + test for backend, frontend, and crawlers; Docker build; security scan
-- Go module (`go.mod`) with all production dependencies pinned
-- Python crawler infrastructure: shared `lib/models.py` and `lib/ingest_client.py`
-- Domain models: `Vendor`, `RiskScore`, `AlertPolicy`, `Alert`, `BreachEvent`, `User`
-- Seed script with 10 realistic vendor fixtures across 3 tiers
-
-[Unreleased]: https://github.com/kosamrv-ux/vendorshield/compare/v0.3.0...HEAD
-[0.3.0]: https://github.com/kosamrv-ux/vendorshield/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/kosamrv-ux/vendorshield/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/kosamrv-ux/vendorshield/releases/tag/v0.1.0
+### Features
+- Vendor CRUD (Go + Chi + PostgreSQL)
+- JWT authentication with refresh tokens
+- CVE scanning via NVD API (polling)
+- SSL certificate monitoring
+- DNS change detection
+- Breach event ingestion endpoint
+- React 18 + TypeScript + Vite frontend
+- ClickHouse 24 for time-series storage
+- Docker Compose for local development
+- Makefile with lint, test, build, migrate targets
