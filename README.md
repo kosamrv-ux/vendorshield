@@ -209,12 +209,52 @@ vendorshield/
 
 ---
 
+## Enterprise Features (v1.0)
+
+- **Multi-tenancy** — organization-scoped data isolation; each tenant's vendors, alerts, and audit logs are logically separated
+- **SSO** — Google Workspace OAuth2 (Okta SAML planned v1.1)
+- **API Keys** — scoped machine credentials for CI/CD and integrations (create/rotate/revoke)
+- **Webhooks** — register HTTP endpoints to receive real-time risk events with HMAC-SHA256 signing
+- **Audit Log** — complete audit trail of all mutating operations; CSV export for compliance
+
+## Production Deployment
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the full production guide.
+
+**Quick reference:**
+
+```bash
+# Build production images
+make build
+
+# Run database migrations
+make migrate
+
+# Set required environment variables (see .env.example):
+# DATABASE_URL, CLICKHOUSE_DSN, REDIS_URL, API_SECRET, NVD_API_KEY
+```
+
+**Infrastructure:** AWS ECS Fargate (API + score worker), RDS PostgreSQL 15,
+EC2 ClickHouse 24 (t3.large), ElastiCache Redis 7. Terraform modules in `infra/terraform/`.
+
+**CI/CD:** GitHub Actions workflow in `.github/workflows/` runs:
+build → Trivy CVE scan → staging deploy → smoke test → production deploy.
+
+**Health endpoints:**
+- `GET /health` — liveness probe (always returns 200 if process is alive)
+- `GET /ready` — readiness probe (checks PostgreSQL, ClickHouse, Redis connectivity)
+
+---
+
 ## Contributing
 
+See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for the full contribution guide.
+
+**Quick start:**
 1. Fork the repository and create a feature branch: `git checkout -b feat/your-feature`
 2. Follow the commit convention: `type(scope): description` (e.g., `feat(api): add vendor bulk import`)
 3. Run `make lint` and `make test` before opening a PR — the CI will enforce this
-4. Open a pull request against `main`; include a brief description and link any related issues
+4. Open a pull request against `main`; 2 approvals required
 
 ### Code Style
 
