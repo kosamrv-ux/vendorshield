@@ -57,3 +57,8 @@ func IsWorkerHealthy() bool {
 	}
 	return time.Since(scoreWorkerLastBeat) < 5*time.Minute
 }
+
+// GetLastHeartbeat returns the time of the last successful worker batch.
+func GetLastHeartbeat() time.Time {
+	return scoreWorkerLastBeat
+}
