@@ -1,6 +1,6 @@
 # VendorShield — Security Controls Documentation
 
-**Last reviewed:** March 2026  
+**Last reviewed:** June 2026 (v1.0.0)
 **Owner:** Security Engineering  
 **Classification:** Internal
 
